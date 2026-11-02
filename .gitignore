@@ -1,0 +1,14 @@
+# Build output
+.build/
+build/
+*.app
+*.zip
+
+# Downloaded by build.sh
+Vendor/
+
+# macOS / editors
+.DS_Store
+.swiftpm/
+*.xcodeproj/
+xcuserdata/

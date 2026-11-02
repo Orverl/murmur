@@ -1,0 +1,41 @@
+name: 🐞 Ошибка
+description: Что-то работает не так
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Опишите проблему и что вы ожидали увидеть.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить
+      placeholder: |
+        1. Открыть…
+        2. Нажать…
+        3. Увидеть…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия Murmur
+      description: Настройки → О программе
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: macOS и модель Мака
+      placeholder: "macOS 15.4, MacBook Air M2 16 ГБ"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Отчёт о сбое или скриншот
+      description: Если приложение упало — приложите файл из ~/Library/Logs/DiagnosticReports/Murmur-*.ips. Не прикладывайте личные записи.
