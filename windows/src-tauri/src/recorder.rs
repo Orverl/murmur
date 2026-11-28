@@ -160,7 +160,7 @@ fn capture_device(
         WaveFormat,
     };
 
-    initialize_mta().map_err(|e| anyhow!("WASAPI: {e}"))?;
+    initialize_mta().ok().map_err(|e| anyhow!("WASAPI: {e}"))?;
     let enumerator = DeviceEnumerator::new().map_err(|e| anyhow!("WASAPI: {e}"))?;
     let direction = if system {
         Direction::Render
