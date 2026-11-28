@@ -8,6 +8,7 @@ Windows-версия приложения: локальная расшифров
 
 - Rust + Tauri 2
 - React + TypeScript
+- MediaPipe Face Detector для авто-кадрирования клипов
 - whisper.cpp (`whisper-rs`) для распознавания речи
 - sherpa-onnx (pyannote + CAM++) для диаризации
 - WASAPI loopback для записи системного звука
@@ -26,9 +27,10 @@ npm run tauri build -- --config src-tauri/tauri.windows.conf.json
 
 Установщик появится в `src-tauri/target/release/bundle/nsis/`.
 
-Перед сборкой положите `ffmpeg.exe` и `ffprobe.exe` в `src-tauri/bin/`.
-В CI это делает workflow `.github/workflows/windows.yml`: скачивает официальный
-сборку ffmpeg с gyan.dev и вкладывает её в установщик.
+Перед сборкой положите `ffmpeg.exe`, `ffprobe.exe`, а также DLL и import-библиотеки
+sherpa-onnx (`sherpa-onnx-c-api.dll`, `onnxruntime.dll` и `.lib`-файлы) в `src-tauri/bin/`.
+В CI это делает workflow `.github/workflows/windows.yml`: скачивает официальную
+сборку ffmpeg с gyan.dev и shared-сборку sherpa-onnx с GitHub Releases.
 
 ## Разработка
 

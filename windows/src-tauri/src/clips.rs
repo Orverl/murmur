@@ -217,9 +217,15 @@ pub fn render(
 
     let mut filters: Vec<String> = Vec::new();
     if probe.has_video {
-        let crop_x = options.crop_x.clamp(0.0, 1.0);
+        let crop_expr = if options.follow {
+            crate::reframer::plan(app, &source, start, end, probe.width, probe.height)
+                .map(|keys| crate::reframer::crop_expression(&keys, options.crop_x))
+                .unwrap_or_else(|| format!("{:.4}", options.crop_x.clamp(0.0, 1.0)))
+        } else {
+            format!("{:.4}", options.crop_x.clamp(0.0, 1.0))
+        };
         filters.push("scale=1080:1920:force_original_aspect_ratio=increase".into());
-        filters.push(format!("crop=1080:1920:x='(iw-1080)*{crop_x:.4}':y=0"));
+        filters.push(format!("crop=1080:1920:x='(iw-1080)*{crop_expr}':y=0"));
         filters.push("setsar=1".into());
     } else {
         filters.push("format=yuv420p".into());

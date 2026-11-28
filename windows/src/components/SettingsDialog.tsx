@@ -340,7 +340,7 @@ export default function SettingsDialog({
                 <Toggle checked={settings["clip.showTitle"]} onChange={(v) => onUpdate({ "clip.showTitle": v })} />
               </div>
               <div className="form-row">
-                <div className="grow">Следить за говорящим<span className="sub">Ведёт лицо и переключается на активного спикера</span></div>
+                <div className="grow">Следить за говорящим<span className="sub">Ведёт лицо в кадре; при нескольких людях — самое крупное</span></div>
                 <Toggle checked={settings["clip.follow"]} onChange={(v) => onUpdate({ "clip.follow": v })} />
               </div>
               <div className="form-row">

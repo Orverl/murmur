@@ -3,7 +3,11 @@
   "bundle": {
     "resources": {
       "bin/ffmpeg.exe": "bin/ffmpeg.exe",
-      "bin/ffprobe.exe": "bin/ffprobe.exe"
+      "bin/ffprobe.exe": "bin/ffprobe.exe",
+      "bin/sherpa-onnx-c-api.dll": "sherpa-onnx-c-api.dll",
+      "bin/sherpa-onnx-cxx-api.dll": "sherpa-onnx-cxx-api.dll",
+      "bin/onnxruntime.dll": "onnxruntime.dll",
+      "bin/onnxruntime_providers_shared.dll": "onnxruntime_providers_shared.dll"
     }
   }
 }

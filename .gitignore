@@ -15,4 +15,6 @@ xcuserdata/
 
 # Windows build binaries
 windows/src-tauri/bin/*.exe
+windows/src-tauri/bin/*.dll
+windows/src-tauri/bin/*.lib
 windows/src-tauri/bin/*.download

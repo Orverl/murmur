@@ -12,6 +12,7 @@ mod models_manager;
 mod paths;
 mod pipeline;
 mod recorder;
+mod reframer;
 mod settings;
 mod state;
 mod tools;
@@ -67,6 +68,21 @@ pub fn run() {
                     });
                 }
                 crate::pipeline::start_next(handle);
+            }
+            if let Ok(video) = std::env::var("MURMUR_TEST_REFRAME") {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    let keys = crate::reframer::plan(
+                        &handle,
+                        std::path::Path::new(&video),
+                        0.0,
+                        5.0,
+                        1920,
+                        1080,
+                    );
+                    eprintln!("reframe test: {keys:?}");
+                });
             }
             if let Ok(output) = std::env::var("MURMUR_TEST_CLIP") {
                 let handle = app.handle().clone();

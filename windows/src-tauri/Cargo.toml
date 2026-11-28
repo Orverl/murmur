@@ -29,7 +29,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "str
 futures-util = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "process", "time", "io-util"] }
 whisper-rs = "0.16"
-sherpa-onnx = "2.0.3"
+mediapipe = "0.1"
 hound = "3.5"
 bzip2 = "0.4"
 tar = "0.4"
@@ -41,9 +41,13 @@ url = "2"
 
 [target.'cfg(windows)'.dependencies]
 wasapi = "0.27"
+# Static sherpa libraries are built with the static MSVC runtime (/MT), which
+# conflicts with whisper.cpp's default /MD build. Link the shared build instead:
+# its import libraries are CRT-agnostic and the DLLs are bundled with the app.
+sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }
 
 [target.'cfg(not(windows))'.dependencies]
-cpal = "0.16"
+sherpa-onnx = "2.0.3"
 
 [profile.release]
 codegen-units = 1

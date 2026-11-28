@@ -399,6 +399,18 @@ fn run_job(
     }
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
+    let stderr_reader = stderr.map(|stderr| {
+        std::thread::spawn(move || {
+            let mut errors = Vec::new();
+            let reader = BufReader::new(stderr);
+            for line in reader.lines().map_while(Result::ok) {
+                if line.starts_with("ERROR:") {
+                    errors.push(line.trim_start_matches("ERROR:").trim().to_string());
+                }
+            }
+            errors
+        })
+    });
     let mut errors: Vec<String> = Vec::new();
     if let Some(stdout) = stdout {
         let reader = BufReader::new(stdout);
@@ -406,12 +418,9 @@ fn run_job(
             handle_line(&app, &store, &id, &line, &mut errors, &folder);
         }
     }
-    if let Some(stderr) = stderr {
-        let reader = BufReader::new(stderr);
-        for line in reader.lines().map_while(Result::ok) {
-            if line.starts_with("ERROR:") {
-                errors.push(line.trim_start_matches("ERROR:").trim().to_string());
-            }
+    if let Some(handle) = stderr_reader {
+        if let Ok(stderr_errors) = handle.join() {
+            errors.extend(stderr_errors);
         }
     }
     let status = child.wait().ok().and_then(|s| s.code()).unwrap_or(-1);
