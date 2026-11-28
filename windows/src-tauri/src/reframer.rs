@@ -8,7 +8,9 @@ use tauri::{AppHandle, Manager};
 use crate::state::AppState;
 use crate::tools::{command, download_file_blocking, ffmpeg};
 
-const MODEL_URL: &str = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
+// Full-range BlazeFace: unlike the short-range variant it still finds faces
+// when the speaker sits a couple of metres from the camera.
+const MODEL_URL: &str = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_full_range/float16/1/blaze_face_full_range.tflite";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CropKey {
@@ -21,7 +23,7 @@ pub fn model_path(app: &AppHandle) -> PathBuf {
     app.state::<AppState>()
         .paths
         .models
-        .join("blaze_face_short_range.tflite")
+        .join("blaze_face_full_range.tflite")
 }
 
 pub fn ensure_model(app: &AppHandle) -> Result<PathBuf> {
@@ -162,55 +164,39 @@ fn plan_inner(
         }
     }
 
-    let dead_zone = 0.12 * window / (1.0 - window).max(0.01) + 0.04;
+    // Only move the crop when the face leaves a comfortable centre band. The
+    // key carries the *current* position: averaging past samples (or delaying
+    // keys to make pans slower) makes the crop trail behind a moving speaker.
+    let dead_zone = 0.06;
     let mut keys: Vec<CropKey> = Vec::new();
     let mut position: Option<f64> = None;
-    let mut pending: Vec<f64> = Vec::new();
     for (t, target) in filled {
         let Some(cx) = target else { continue };
         let want = ((cx - window / 2.0) / (1.0 - window)).clamp(0.0, 1.0);
-        let Some(pos) = position else {
-            position = Some(want);
-            keys.push(CropKey {
-                t: 0.0,
-                x: want,
-                cut: false,
-            });
-            continue;
-        };
-        pending.push(want);
-        if pending.len() > 4 {
-            pending.remove(0);
-        }
-        let avg = pending.iter().sum::<f64>() / pending.len() as f64;
-        if (avg - pos).abs() > dead_zone {
-            keys.push(CropKey {
-                t,
-                x: avg,
-                cut: false,
-            });
-            position = Some(avg);
+        match position {
+            None => {
+                position = Some(want);
+                keys.push(CropKey {
+                    t: 0.0,
+                    x: want,
+                    cut: false,
+                });
+            }
+            Some(pos) => {
+                if (want - pos).abs() > dead_zone {
+                    // A little smoothing removes detector jitter without
+                    // introducing visible lag.
+                    let x = pos + 0.8 * (want - pos);
+                    keys.push(CropKey { t, x, cut: false });
+                    position = Some(x);
+                }
+            }
         }
     }
     if keys.is_empty() {
         return Ok(None);
     }
-    // Pans should glide rather than jump: at least 1.2 s each.
-    let mut eased: Vec<CropKey> = vec![keys[0].clone()];
-    for key in keys.into_iter().skip(1) {
-        if let Some(previous) = eased.last() {
-            if key.t - previous.t < 1.2 {
-                eased.push(CropKey {
-                    t: previous.t + 1.2,
-                    x: key.x,
-                    cut: false,
-                });
-            } else {
-                eased.push(key);
-            }
-        }
-    }
-    Ok(Some(eased))
+    Ok(Some(keys))
 }
 
 /// FFmpeg expression for the crop position (0..1) over clip time.
