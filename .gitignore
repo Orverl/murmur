@@ -12,3 +12,7 @@ Vendor/
 .swiftpm/
 *.xcodeproj/
 xcuserdata/
+
+# Windows build binaries
+windows/src-tauri/bin/*.exe
+windows/src-tauri/bin/*.download
