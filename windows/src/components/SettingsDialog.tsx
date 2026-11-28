@@ -169,6 +169,10 @@ export default function SettingsDialog({
                   <Button size="sm" variant="ghost" onClick={() => openPath(paths.root)}><FolderOpen size={14} /> Открыть</Button>
                 </div>
                 <div className="form-row">
+                  <div className="grow">Журнал<span className="sub">{paths.root}/murmur.log</span></div>
+                  <Button size="sm" variant="ghost" onClick={() => openPath(`${paths.root}/murmur.log`)}><FolderOpen size={14} /> Открыть</Button>
+                </div>
+                <div className="form-row">
                   <div className="grow">Загрузки<span className="sub">{paths.downloads}</span></div>
                   <Button size="sm" variant="ghost" onClick={() => openPath(paths.downloads)}><FolderOpen size={14} /> Открыть</Button>
                 </div>

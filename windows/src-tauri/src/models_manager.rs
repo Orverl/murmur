@@ -50,13 +50,48 @@ pub fn download(
         progress(1.0);
         return Ok(destination);
     }
-    let url = ModelCatalog::url(file);
-    download_file_blocking(&url, &destination, Some(&mut progress), Some(cancel))?;
-    if cancel.load(Ordering::SeqCst) {
-        bail!("cancelled");
+    crate::logging::write(
+        "model",
+        format!("download start {id} -> {}", destination.display()),
+    );
+    let mut urls = vec![ModelCatalog::url(file)];
+    if let Some(fallback) = ModelCatalog::fallback_url(file) {
+        urls.push(fallback);
+    }
+    let mut last_error: Option<String> = None;
+    for (index, url) in urls.iter().enumerate() {
+        crate::logging::write("model", format!("attempt {} {url}", index + 1));
+        let mut last_milestone = -1i32;
+        let mut on_progress = |value: f64| {
+            let milestone = (value * 10.0).floor() as i32;
+            if milestone > last_milestone {
+                last_milestone = milestone;
+                crate::logging::write("model", format!("progress {:.1}%", value * 100.0));
+            }
+            progress(value);
+        };
+        match download_file_blocking(url, &destination, Some(&mut on_progress), Some(cancel)) {
+            Ok(()) => {
+                crate::logging::write("model", format!("download done {}", destination.display()));
+                progress(1.0);
+                return Ok(destination);
+            }
+            Err(error) => {
+                crate::logging::write("model", format!("attempt failed: {error:#}"));
+                if cancel.load(Ordering::SeqCst) {
+                    bail!("cancelled");
+                }
+                last_error = Some(error.to_string());
+            }
+        }
     }
     if !destination.is_file() {
-        bail!("Модель не скачалась.");
+        bail!(
+            "Не удалось скачать модель. Проверьте интернет и повторите, либо скачайте файл вручную:\n{}\nи положите его в папку {}.\nОшибка: {}",
+            urls.first().cloned().unwrap_or_default(),
+            paths.models.display(),
+            last_error.unwrap_or_default()
+        );
     }
     progress(1.0);
     Ok(destination)

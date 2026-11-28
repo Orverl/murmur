@@ -610,8 +610,12 @@ pub fn download_model(app: AppHandle, state: State<'_, AppState>, id: String) ->
     let model_cancels = state.model_cancels.clone();
     let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Ok(mut cancels) = model_cancels.lock() {
+        if cancels.contains_key(&id) {
+            return Err("Модель уже скачивается.".into());
+        }
         cancels.insert(id.clone(), flag.clone());
     }
+    let _ = app.emit("model-progress", json!({ "id": id, "progress": 0.0 }));
     std::thread::spawn(move || {
         let app_progress = app.clone();
         let id_progress = id.clone();
@@ -833,8 +837,10 @@ pub fn recorder_stop(app: AppHandle, state: State<'_, AppState>) -> Result<(), S
                 transcript.mic_track_path = finished.mic.map(|p| p.to_string_lossy().to_string());
                 transcript.system_track_path = finished.system.map(|p| p.to_string_lossy().to_string());
                 let id = transcript.id.clone();
-                if let Ok(mut lib) = library.lock() {
-                    lib.add_transcript(transcript);
+                {
+                    if let Ok(mut lib) = library.lock() {
+                        lib.add_transcript(transcript);
+                    }
                 }
                 let _ = app_finish.emit("recorder-state", json!({ "state": "idle" }));
                 let _ = app_finish.emit("library-changed", ());

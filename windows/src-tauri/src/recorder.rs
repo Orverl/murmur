@@ -38,6 +38,13 @@ impl RecorderSession {
         }
         let folder = paths.recordings.join(timestamp_folder());
         std::fs::create_dir_all(&folder)?;
+        crate::logging::write(
+            "recorder",
+            format!(
+                "start mic={record_mic} system={record_system} folder={}",
+                folder.display()
+            ),
+        );
         let mic_path = (record_mic).then(|| folder.join("mic.wav"));
         let system_path = (record_system).then(|| folder.join("system.wav"));
         let running = Arc::new(AtomicBool::new(true));
@@ -55,6 +62,7 @@ impl RecorderSession {
                 let path = path.clone();
                 handles.push(std::thread::spawn(move || {
                     if let Err(err) = capture_device(false, &path, running, level) {
+                        crate::logging::write("recorder", format!("mic error: {err:#}"));
                         if let Ok(mut slot) = error.lock() {
                             *slot = Some(err.to_string());
                         }
@@ -68,6 +76,7 @@ impl RecorderSession {
                 let path = path.clone();
                 handles.push(std::thread::spawn(move || {
                     if let Err(err) = capture_device(true, &path, running, level) {
+                        crate::logging::write("recorder", format!("system error: {err:#}"));
                         if let Ok(mut slot) = error.lock() {
                             *slot = Some(err.to_string());
                         }

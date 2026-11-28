@@ -76,6 +76,13 @@ fn run(app: AppHandle, transcript: Transcript, cancel: Arc<AtomicBool>) {
         .map(|s| s.clone())
         .unwrap_or_else(|_| crate::settings::Settings::load(&paths));
     let started = Instant::now();
+    crate::logging::write(
+        "pipeline",
+        format!(
+            "start {} model={} source={}",
+            id, transcript.options.model_id, transcript.source_path
+        ),
+    );
 
     let result = (|| -> anyhow::Result<()> {
         let model_path =
@@ -86,14 +93,30 @@ fn run(app: AppHandle, transcript: Transcript, cancel: Arc<AtomicBool>) {
                         .unwrap_or_else(|| transcript.options.model_id.clone());
                     anyhow::anyhow!("Модель «{name}» не скачана. Откройте Настройки → Модели.")
                 })?;
+        crate::logging::write("pipeline", format!("model {}", model_path.display()));
 
         let probe = crate::audio::probe(&app, std::path::Path::new(&transcript.source_path))?;
+        crate::logging::write(
+            "pipeline",
+            format!(
+                "probe duration={:.2} video={} audio={}",
+                probe.duration, probe.has_video, probe.has_audio
+            ),
+        );
         let audio = crate::audio::decode_mono(
             &app,
             std::path::Path::new(&transcript.source_path),
             16_000,
             None,
         )?;
+        crate::logging::write(
+            "pipeline",
+            format!(
+                "decoded samples={} ({:.1}s)",
+                audio.len(),
+                audio.len() as f64 / 16_000.0
+            ),
+        );
         let duration = if probe.duration > 0.0 {
             probe.duration
         } else {
@@ -111,6 +134,7 @@ fn run(app: AppHandle, transcript: Transcript, cancel: Arc<AtomicBool>) {
             false,
         );
         emit_status(&app, &id, STATUS_TRANSCRIBING, 0.0);
+        crate::logging::write("pipeline", "whisper start");
 
         let app_progress = app.clone();
         let id_progress = id.clone();
@@ -126,6 +150,14 @@ fn run(app: AppHandle, transcript: Transcript, cancel: Arc<AtomicBool>) {
         if cancel.load(Ordering::SeqCst) {
             anyhow::bail!("cancelled");
         }
+        crate::logging::write(
+            "pipeline",
+            format!(
+                "whisper done segments={} language={:?}",
+                transcription.segments.len(),
+                transcription.language
+            ),
+        );
         let language = transcription.language.clone();
         let mut segments: Vec<Segment> = transcription.segments;
         update_transcript(
@@ -145,6 +177,7 @@ fn run(app: AppHandle, transcript: Transcript, cancel: Arc<AtomicBool>) {
         let mut notice: Option<String> = None;
         if transcript.options.diarize && !segments.is_empty() {
             emit_status(&app, &id, STATUS_DIARIZING, 0.0);
+            crate::logging::write("pipeline", "diarize start");
             let app_progress = app.clone();
             let id_progress = id.clone();
             match crate::diarize::diarize(
@@ -157,9 +190,14 @@ fn run(app: AppHandle, transcript: Transcript, cancel: Arc<AtomicBool>) {
                 },
             ) {
                 Ok(turns) => {
+                    crate::logging::write(
+                        "pipeline",
+                        format!("diarize done turns={}", turns.len()),
+                    );
                     segments = crate::diarize::assign_speakers(segments, &turns);
                 }
                 Err(error) => {
+                    crate::logging::write("pipeline", format!("diarize error: {error:#}"));
                     if error.to_string() == "cancelled" {
                         return Err(error);
                     }
@@ -196,6 +234,10 @@ fn run(app: AppHandle, transcript: Transcript, cancel: Arc<AtomicBool>) {
         }
 
         let processing = started.elapsed().as_secs_f64();
+        crate::logging::write(
+            "pipeline",
+            format!("done {id} in {processing:.1}s segments={}", segments.len()),
+        );
         update_transcript(
             &app,
             &id,
@@ -229,6 +271,7 @@ fn run(app: AppHandle, transcript: Transcript, cancel: Arc<AtomicBool>) {
     })();
 
     if let Err(error) = result {
+        crate::logging::write("pipeline", format!("error {id}: {error:#}"));
         let message = error.to_string();
         if message == "cancelled" || cancel.load(Ordering::SeqCst) {
             update_transcript(

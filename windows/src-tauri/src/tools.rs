@@ -170,7 +170,8 @@ pub fn download_file_blocking(
         std::fs::create_dir_all(parent)?;
     }
     let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(60 * 60))
+        .connect_timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(60 * 30))
         .user_agent("Murmur/0.1")
         .build()?;
     let mut response = client.get(url).send()?.error_for_status()?;

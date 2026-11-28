@@ -100,13 +100,25 @@ pub fn decode_mono(
         .stdout
         .take()
         .ok_or_else(|| anyhow!("ffmpeg stdout"))?;
+    // Drain stderr in parallel. If ffmpeg writes more than a pipe buffer while
+    // we are reading stdout, it blocks and the whole pipeline stays at 0%.
+    let stderr_reader = child.stderr.take().map(|mut stderr| {
+        std::thread::spawn(move || {
+            let mut buffer = Vec::new();
+            let _ = stderr.read_to_end(&mut buffer);
+            buffer
+        })
+    });
     let mut bytes = Vec::new();
     stdout.read_to_end(&mut bytes)?;
-    let output = child.wait_with_output()?;
-    if !output.status.success() {
+    let status = child.wait()?;
+    let stderr = stderr_reader
+        .and_then(|handle| handle.join().ok())
+        .unwrap_or_default();
+    if !status.success() {
         bail!(
             "Не удалось прочитать звук: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
+            String::from_utf8_lossy(&stderr).trim()
         );
     }
     let mut samples = Vec::with_capacity(bytes.len() / 4);

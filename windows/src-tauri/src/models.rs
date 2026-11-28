@@ -605,10 +605,31 @@ impl ModelCatalog {
     }
 
     pub fn url(file: &str) -> String {
-        format!(
-            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{}",
-            file
-        )
+        // The default model is mirrored on GitHub because Hugging Face is not
+        // reachable on every network. Friends downloaded the installer from
+        // GitHub, so the same host is known to work for them.
+        if file == "ggml-large-v3-turbo-q5_0.bin" {
+            format!(
+                "https://github.com/Orverl/murmur/releases/download/models-v1/{}",
+                file
+            )
+        } else {
+            format!(
+                "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{}",
+                file
+            )
+        }
+    }
+
+    pub fn fallback_url(file: &str) -> Option<String> {
+        if file == "ggml-large-v3-turbo-q5_0.bin" {
+            Some(format!(
+                "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{}",
+                file
+            ))
+        } else {
+            None
+        }
     }
 
     pub fn size_text(size_mb: i64) -> String {

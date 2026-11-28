@@ -51,9 +51,13 @@ pub fn plan(
     width: u32,
     height: u32,
 ) -> Option<Vec<CropKey>> {
-    plan_inner(app, source, start, end, width, height)
-        .ok()
-        .flatten()
+    match plan_inner(app, source, start, end, width, height) {
+        Ok(keys) => keys,
+        Err(error) => {
+            crate::logging::write("reframer", format!("{error:#}"));
+            None
+        }
+    }
 }
 
 fn plan_inner(

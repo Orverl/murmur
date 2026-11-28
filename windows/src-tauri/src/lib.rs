@@ -7,6 +7,7 @@ mod diarize;
 mod downloader;
 mod exporter;
 mod library;
+mod logging;
 mod models;
 mod models_manager;
 mod paths;
@@ -23,6 +24,10 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{Emitter, Manager};
 
 pub fn run() {
+    std::panic::set_hook(Box::new(|info| {
+        crate::logging::write("panic", info.to_string());
+        eprintln!("{info}");
+    }));
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -32,6 +37,37 @@ pub fn run() {
             let ai = state.ai.clone();
             app.manage(state);
             let handle = app.handle().clone();
+            crate::logging::write(
+                "app",
+                format!(
+                    "start v{} {} {}",
+                    env!("CARGO_PKG_VERSION"),
+                    std::env::consts::OS,
+                    std::env::consts::ARCH
+                ),
+            );
+            {
+                let paths = handle.state::<state::AppState>().paths.clone();
+                crate::logging::write(
+                    "app",
+                    format!(
+                        "data={} log={}",
+                        paths.root.display(),
+                        crate::logging::log_path().display()
+                    ),
+                );
+                match crate::tools::ffmpeg(&handle) {
+                    Some(ff) => crate::logging::write(
+                        "app",
+                        format!(
+                            "ffmpeg={} version={:?}",
+                            ff.display(),
+                            crate::tools::ffmpeg_version(&handle)
+                        ),
+                    ),
+                    None => crate::logging::write("app", "ffmpeg not found"),
+                }
+            }
             let settings = handle.state::<state::AppState>().settings.clone();
             std::thread::spawn(move || {
                 let settings = settings.lock().map(|s| s.clone()).ok();
